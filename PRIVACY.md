@@ -4,7 +4,7 @@ Last updated: December 30, 2026
 
 This policy explains what the Lord Licorice Discord bot ("the bot") does with data. The bot has no
 database. It cannot read your server's messages in general: it only receives a message when
-someone uses a command on it.
+someone uses a command on it. The bot runs on Cloudflare Workers.
 
 ## What the bot handles
 
@@ -12,12 +12,12 @@ someone uses a command on it.
 | --- | --- | --- | --- |
 | The selected message's text, link, and its author's display name and avatar | Someone uses **Echo Stupid Question** | To post the echo | Not stored by the bot |
 | The text typed into `/echo` | Someone uses `/echo` | To post the message | Not stored by the bot |
-| Username, user ID and channel ID | Someone uses `/echo` | To log who used it, in case of abuse | In the bot's logs until they are cleared |
-| User ID, server ID and time of use | Someone uses **Echo Stupid Question** | To apply the cooldown | In memory until the bot restarts |
-| Error details, which can include the text the bot was trying to post | Something goes wrong | To fix the problem | In the bot's logs until they are cleared |
+| Username, user ID and channel ID | Someone uses `/echo` | To log who used it, in case of abuse | In Cloudflare's logs for up to 7 days |
+| User ID and server ID | Someone uses **Echo Stupid Question** | To apply the cooldown | In a short-lived Cloudflare counter |
+| Request and error details, without message text | Someone uses a command | To run the bot and fix problems | In Cloudflare's logs for up to 7 days |
 
-Discord also sends the bot basic information about the servers it is in, such as channels, roles
-and permissions. This is held in memory while the bot runs.
+Discord also sends details about the person using the command and the channel they are in, such as
+their roles and permissions. The bot checks these and does not store them.
 
 ## Echoed messages
 
@@ -28,7 +28,9 @@ it stores under its own [Privacy Policy](https://discord.com/privacy).
 ## Sharing
 
 Data is not sold, used for advertising, or used to train machine learning models. It is not shared
-with anyone except Discord, which the bot needs in order to work, or where the law requires it.
+with anyone except Discord and Cloudflare, which the bot needs in order to work, or where the law
+requires it. Cloudflare handles data under its own
+[Privacy Policy](https://www.cloudflare.com/privacypolicy/).
 
 ## Your choices
 

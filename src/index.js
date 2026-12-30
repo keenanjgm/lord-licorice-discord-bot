@@ -1,37 +1,31 @@
-import { ActivityType, Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
-import { commands } from './commands.js';
+import { commands, whisper } from './commands.js';
+import { InteractionType, isFromDiscord, ResponseType } from './discord.js';
 import { replies } from './lines.js';
 
-const token = process.env.DISCORD_TOKEN;
-if (!token) {
-  console.error('DISCORD_TOKEN is not set. Copy .env.example to .env and fill it in.');
-  process.exit(1);
-}
+export default {
+  async fetch(request, env) {
+    if (request.method !== 'POST') return new Response('Lord Licorice is listening.');
 
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
-  presence: { activities: [{ name: 'your foolish questions', type: ActivityType.Listening }] },
-});
+    const body = await request.text();
+    if (!(await isFromDiscord(request, body, env.DISCORD_PUBLIC_KEY))) {
+      return new Response('Begone, impostor!', { status: 401 });
+    }
 
-client.once(Events.ClientReady, async (ready) => {
-  await ready.application.commands.set([...commands.values()].map(({ data }) => data.toJSON()));
-  console.log(`${ready.user.tag} surveys Candy Land from ${ready.guilds.cache.size} server(s).`);
-});
+    const interaction = JSON.parse(body);
+    if (interaction.type === InteractionType.Ping) {
+      return Response.json({ type: ResponseType.Pong });
+    }
 
-client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isCommand() || !interaction.inCachedGuild()) return;
-  const command = commands.get(interaction.commandName);
-  if (!command) return;
+    const command = commands.get(interaction.data?.name);
+    if (interaction.type !== InteractionType.Command || !command) {
+      return new Response('Unknown interaction', { status: 400 });
+    }
 
-  try {
-    await command.execute(interaction);
-  } catch (error) {
-    console.error(`"${interaction.commandName}" failed:`, error);
-    if (interaction.replied || interaction.deferred) return;
-    await interaction
-      .reply({ content: replies.error, flags: MessageFlags.Ephemeral })
-      .catch(console.error);
-  }
-});
-
-await client.login(token);
+    try {
+      return Response.json(await command.execute(interaction, env));
+    } catch (error) {
+      console.error({ event: 'failed', command: interaction.data.name, error: String(error) });
+      return Response.json(whisper(replies.error));
+    }
+  },
+};

@@ -1,132 +1,142 @@
 import {
-  ApplicationCommandType,
-  ApplicationIntegrationType,
+  callDiscord,
   ChannelType,
-  ContextMenuCommandBuilder,
-  EmbedBuilder,
-  InteractionContextType,
-  MessageFlags,
-  PermissionFlagsBits,
-  SlashCommandBuilder,
-} from 'discord.js';
+  CommandType,
+  EPHEMERAL,
+  OptionType,
+  Permission,
+  ResponseType,
+} from './discord.js';
 import { randomProclamation, replies } from './lines.js';
 
 const LICORICE_RED = 0x8b0000;
-const COOLDOWN_MS = 15_000;
 // Embed descriptions allow 4096 characters; leave room for the quote marker.
 const MAX_QUOTE_LENGTH = 4000;
+const THREADS = [ChannelType.AnnouncementThread, ChannelType.PublicThread, ChannelType.PrivateThread];
 
-const noPings = { parse: [], repliedUser: false };
-const lastProclaimed = new Map();
+const noPings = { parse: [] };
+const inServersOnly = { contexts: [0], integration_types: [0] };
 
-const whisper = (interaction, content) =>
-  interaction.reply({ content, flags: MessageFlags.Ephemeral });
+const reply = (data) => ({ type: ResponseType.Message, data });
+export const whisper = (content) => reply({ content, flags: EPHEMERAL });
 
-const canSend = (permissions, channel) =>
-  Boolean(
-    permissions?.has([
-      PermissionFlagsBits.ViewChannel,
-      channel.isThread()
-        ? PermissionFlagsBits.SendMessagesInThreads
-        : PermissionFlagsBits.SendMessages,
-    ]),
-  );
+function canSend(permissions, channel) {
+  const held = BigInt(permissions ?? 0);
+  if (held & Permission.Administrator) return true;
+  const send = THREADS.includes(channel.type)
+    ? Permission.SendMessagesInThreads
+    : Permission.SendMessages;
+  const needed = Permission.ViewChannel | send;
+  return (held & needed) === needed;
+}
 
 // /echo: speak any text as Lord Licorice, in any channel.
 const echo = {
-  data: new SlashCommandBuilder()
-    .setName('echo')
-    .setDescription('Make Lord Licorice say something')
-    .addStringOption((option) =>
-      option
-        .setName('message')
-        .setDescription('What he should say (use \\n for a new line)')
-        .setMaxLength(2000)
-        .setRequired(true),
-    )
-    .addChannelOption((option) =>
-      option
-        .setName('channel')
-        .setDescription('Where he should say it (default: here)')
-        .addChannelTypes(
-          ChannelType.GuildText,
-          ChannelType.GuildAnnouncement,
-          ChannelType.PublicThread,
-          ChannelType.PrivateThread,
-          ChannelType.AnnouncementThread,
-        ),
-    )
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .setContexts(InteractionContextType.Guild)
-    .setIntegrationTypes(ApplicationIntegrationType.GuildInstall),
+  definition: {
+    ...inServersOnly,
+    name: 'echo',
+    type: CommandType.Slash,
+    description: 'Make Lord Licorice say something',
+    default_member_permissions: String(Permission.ManageGuild),
+    options: [
+      {
+        name: 'message',
+        type: OptionType.String,
+        description: 'What he should say (use \\n for a new line)',
+        max_length: 2000,
+        required: true,
+      },
+      {
+        name: 'channel',
+        type: OptionType.Channel,
+        description: 'Where he should say it (default: here)',
+        channel_types: [ChannelType.Text, ChannelType.Announcement, ...THREADS],
+      },
+    ],
+  },
 
-  async execute(interaction) {
-    const channel = interaction.options.getChannel('channel') ?? interaction.channel;
-    const content = interaction.options.getString('message', true).replaceAll('\\n', '\n');
+  async execute(interaction, env) {
+    const { data, member } = interaction;
+    const option = (name) => data.options.find((entry) => entry.name === name)?.value;
 
-    if (!content.trim()) return whisper(interaction, replies.nothingToEcho);
-    if (!canSend(channel.permissionsFor(interaction.member), channel)) {
-      return whisper(interaction, replies.userCannotSend(channel));
+    const content = option('message').replaceAll('\\n', '\n');
+    if (!content.trim()) return whisper(replies.nothingToEcho);
+
+    // Discord includes the user's permissions in whichever channel they picked.
+    const picked = data.resolved?.channels?.[option('channel')];
+    const channel = picked ?? interaction.channel;
+    const mention = `<#${channel.id}>`;
+    if (!canSend(picked ? picked.permissions : member.permissions, channel)) {
+      return whisper(replies.userCannotSend(mention));
     }
-    if (!canSend(channel.permissionsFor(interaction.guild.members.me), channel)) {
-      return whisper(interaction, replies.botCannotSend(channel));
-    }
 
-    await channel.send({ content, allowedMentions: noPings });
-    console.log(`/echo by ${interaction.user.tag} (${interaction.user.id}) in ${channel.id}`);
-    return whisper(interaction, replies.echoed(channel));
+    const response = await callDiscord(
+      env.DISCORD_TOKEN,
+      'POST',
+      `/channels/${channel.id}/messages`,
+      { content, allowed_mentions: noPings },
+    );
+    if (response.status === 403 || response.status === 404) {
+      return whisper(replies.botCannotSend(mention));
+    }
+    if (!response.ok) throw new Error(`Discord refused the echo with status ${response.status}`);
+
+    console.log({
+      event: 'echo',
+      username: member.user.username,
+      userId: member.user.id,
+      channelId: channel.id,
+    });
+    return whisper(replies.echoed(mention));
   },
 };
 
+function avatarUrl({ id, avatar }) {
+  return avatar
+    ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png`
+    : `https://cdn.discordapp.com/embed/avatars/${(BigInt(id) >> 22n) % 6n}.png`;
+}
+
 // Right-click a message > Apps: echo it back as a stupid question.
 const echoStupidQuestion = {
-  data: new ContextMenuCommandBuilder()
-    .setName('Echo Stupid Question')
-    .setType(ApplicationCommandType.Message)
-    .setContexts(InteractionContextType.Guild)
-    .setIntegrationTypes(ApplicationIntegrationType.GuildInstall),
+  definition: {
+    ...inServersOnly,
+    name: 'Echo Stupid Question',
+    type: CommandType.Message,
+  },
 
-  async execute(interaction) {
-    const message = interaction.targetMessage;
+  async execute(interaction, env) {
+    const { data, member, channel, guild_id: guildId } = interaction;
+    const { id, content, author } = data.resolved.messages[data.target_id];
 
-    if (message.author.id === interaction.client.user.id) {
-      return whisper(interaction, replies.ownMessage);
-    }
-    if (!message.content.trim()) return whisper(interaction, replies.nothingToEcho);
-    if (!canSend(interaction.memberPermissions, interaction.channel)) {
-      return whisper(interaction, replies.cannotSpeakHere);
-    }
+    if (author.id === interaction.application_id) return whisper(replies.ownMessage);
+    if (!content.trim()) return whisper(replies.nothingToEcho);
+    if (!canSend(member.permissions, channel)) return whisper(replies.cannotSpeakHere);
 
-    const now = Date.now();
-    const key = `${interaction.guildId}:${interaction.user.id}`;
-    const remaining = (lastProclaimed.get(key) ?? 0) + COOLDOWN_MS - now;
-    if (remaining > 0) {
-      return whisper(interaction, replies.cooldown(Math.ceil(remaining / 1000)));
-    }
-    lastProclaimed.set(key, now);
+    const { success } = await env.COOLDOWN.limit({ key: `${guildId}:${member.user.id}` });
+    if (!success) return whisper(replies.cooldown);
 
     const question =
-      message.content.length > MAX_QUOTE_LENGTH
-        ? `${message.content.slice(0, MAX_QUOTE_LENGTH)}…`
-        : message.content;
+      content.length > MAX_QUOTE_LENGTH ? `${content.slice(0, MAX_QUOTE_LENGTH)}…` : content;
 
-    const embed = new EmbedBuilder()
-      .setColor(LICORICE_RED)
-      .setAuthor({
-        name: `${message.member?.displayName ?? message.author.displayName} asks...`,
-        iconURL: message.author.displayAvatarURL(),
-        url: message.url,
-      })
-      .setDescription(`>>> ${question}`);
-
-    return interaction.reply({
+    return reply({
       content: `**${randomProclamation()}**`,
-      embeds: [embed],
-      allowedMentions: noPings,
+      embeds: [
+        {
+          color: LICORICE_RED,
+          author: {
+            name: `${author.global_name ?? author.username} asks...`,
+            icon_url: avatarUrl(author),
+            url: `https://discord.com/channels/${guildId}/${channel.id}/${id}`,
+          },
+          description: `>>> ${question}`,
+        },
+      ],
+      allowed_mentions: noPings,
     });
   },
 };
 
 export const commands = new Map(
-  [echo, echoStupidQuestion].map((command) => [command.data.name, command]),
+  [echo, echoStupidQuestion].map((command) => [command.definition.name, command]),
 );
