@@ -32,8 +32,9 @@ Needs Node.js 22.19 or later and a Cloudflare account.
    npm run register -- https://lord-licorice.<your-subdomain>.workers.dev
    ```
 
-After changing the code, run `npm run deploy` again. Run `npm run register` only when a command's
-name, description or options change.
+After changing the code, run `npm run deploy` again. He leaves chat for up to a minute while he
+restarts. Without the `immediate` option in that script, he could run the old code for another 5
+minutes. Run `npm run register` only when a command's name, description or options change.
 
 ## Where things are
 

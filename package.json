@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev",
-    "deploy": "cf deploy --secrets-file .env",
+    "deploy": "cf deploy --secrets-file .env --durable-objects-code-update-mode immediate",
     "register": "node --env-file=.env scripts/register.js",
     "test": "node --test"
   },
