@@ -191,19 +191,28 @@ test('/embed refuses before opening the popup when the user cannot post', async 
   await assertWhisper(response, replies.userCannotSend('<#2>'));
 });
 
-test('/fest explains every prompt publicly', async () => {
+const fest = (value) => ({ name: 'fest', options: [{ name: 'prompt', value }] });
+
+test('/fest explains every prompt', async () => {
   const { choices } = commands.get('fest').definition.options[0];
   assert.equal(choices.length, 16);
   for (const { name, value } of choices) {
     assert.ok(name.length <= 100);
-    const { data } = await (
-      await send(command({ name: 'fest', options: [{ name: 'prompt', value }] }))
-    ).json();
-    assert.equal(data.flags, undefined);
+    const { data } = await (await send(command(fest(value)))).json();
     assert.ok(data.embeds[0].title && data.embeds[0].description);
   }
-  const { data } = await (
-    await send(command({ name: 'fest', options: [{ name: 'prompt', value: 'sport' }] }))
-  ).json();
+  const { data } = await (await send(command(fest('sport')))).json();
   assert.equal(data.embeds[0].description, 'Any sport in the Winter Olympic games. Use Google.');
+});
+
+test('/fest is public for mods and private for everyone else', async () => {
+  const flags = async (permissions) =>
+    (await (await send(command(fest('sport'), String(permissions)))).json()).data.flags;
+  const post = BigInt(canPost);
+  assert.equal(await flags(post), EPHEMERAL);
+  assert.equal(await flags(0n), EPHEMERAL);
+  assert.equal(await flags(post | Permission.ManageMessages), undefined);
+  assert.equal(await flags(post | Permission.ManageGuild), undefined);
+  assert.equal(await flags(Permission.Administrator), undefined);
+  assert.equal(await flags(Permission.ManageMessages), EPHEMERAL, 'a mod who cannot post here');
 });

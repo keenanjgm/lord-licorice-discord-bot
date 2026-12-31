@@ -34,6 +34,11 @@ function canSend(permissions, channel) {
   return (held & needed) === needed;
 }
 
+function isMod(permissions) {
+  const { Administrator, ManageGuild, ManageMessages } = Permission;
+  return Boolean(BigInt(permissions ?? 0) & (Administrator | ManageGuild | ManageMessages));
+}
+
 const channelOption = {
   name: 'channel',
   type: OptionType.Channel,
@@ -161,6 +166,7 @@ const embed = {
 };
 
 // /fest: explains one prompt from the Candy Fest reading challenge.
+// Mods post it for everyone. For anyone else, only they see it.
 const fest = {
   definition: {
     ...inServersOnly,
@@ -179,8 +185,11 @@ const fest = {
   },
 
   async execute({ data, member, channel }) {
-    if (!canSend(member.permissions, channel)) return whisper(replies.cannotSpeakHere);
-    return reply({ embeds: [festEmbed(optionValue(data, 'prompt'))] });
+    const isPublic = isMod(member.permissions) && canSend(member.permissions, channel);
+    return reply({
+      embeds: [festEmbed(optionValue(data, 'prompt'))],
+      flags: isPublic ? undefined : EPHEMERAL,
+    });
   },
 };
 

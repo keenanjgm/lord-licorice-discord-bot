@@ -19,6 +19,7 @@ export const Permission = {
   ManageGuild: 1n << 5n,
   ViewChannel: 1n << 10n,
   SendMessages: 1n << 11n,
+  ManageMessages: 1n << 13n,
   SendMessagesInThreads: 1n << 38n,
 };
 export const EPHEMERAL = 1 << 6;

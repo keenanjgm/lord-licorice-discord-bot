@@ -9,7 +9,7 @@ Lord Licorice of Candy Land, echoing your server's most foolish questions.
 | Right-click a message > Apps > **Echo Stupid Question** | Everyone who can post in the channel (about 10s cooldown) | Quotes the message back with a random insult |
 | `/echo message [channel]` | Manage Server | Says anything as Lord Licorice, here or in another channel |
 | `/embed [channel]` | Manage Server | Posts a longer message in a licorice-red box |
-| `/fest prompt` | Everyone who can post in the channel | Explains a Candy Fest reading prompt (edit them in `src/candy-fest.js`) |
+| `/fest prompt` | Everyone | Explains a Candy Fest reading prompt. Everyone sees it if a mod (Manage Messages or Manage Server) uses it, otherwise only the person asking does |
 
 On mobile, long-press the message instead of right-clicking. Echoes never ping anyone.
 `/embed` opens a popup with room for an optional title and up to 4000 characters.
@@ -42,7 +42,7 @@ Needs Node.js 22.19 or later and a Cloudflare account.
 1. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications).
    On the **Bot** page, turn on **Message Content Intent** so it can read questions in chat.
 2. Under **OAuth2 > URL Generator**, pick the `bot` and `applications.commands` scopes and the
-   **View Channels**, **Send Messages**, **Send Messages in Threads** and **Embed Links**
+   **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links** and **Read Message History**
    permissions. Open the URL to invite the bot.
 3. Run `npm install` and `cp .env.example .env`, then fill in the two values in `.env`.
 4. Sign in to Cloudflare and deploy. This prints the Worker's URL:
