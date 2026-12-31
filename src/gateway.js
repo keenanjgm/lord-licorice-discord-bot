@@ -100,7 +100,7 @@ export class Gateway extends DurableObject {
   async answer({ id, channel_id: channelId, author, content }) {
     if (author.bot) return;
     const answer = findAnswer(content);
-    if (!answer || !this.restraint.allows(channelId, answer)) return;
+    if (!answer || !this.restraint.allows(channelId, author.id, answer)) return;
 
     try {
       const response = await callDiscord(

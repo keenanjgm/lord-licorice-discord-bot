@@ -1,64 +1,99 @@
-# lord-licorice-discord-bot
+# Lord Licorice 🖤🍬
 
-Lord Licorice of Candy Land, echoing your server's most foolish questions.
+<img src="assets/lord-licorice.jpg" alt="Lord Licorice" width="420">
 
-## Commands
+The villain of Candy Land has moved into your Discord server. He mocks foolish questions, explains
+the Candy Fest reading challenge, and would honestly prefer that you didn't read at all.
 
-| Command | Who can use it | What it does |
+## What he does
+
+| | How | What happens |
 | --- | --- | --- |
-| Right-click a message > Apps > **Echo Stupid Question** | Everyone who can post in the channel (about 10s cooldown) | Quotes the message back with a random insult |
-| `/echo message [channel]` | Manage Server | Says anything as Lord Licorice, here or in another channel |
-| `/embed [channel]` | Manage Server | Posts a longer message in a licorice-red box |
-| `/fest prompt` | Everyone | Explains a Candy Fest reading prompt. Everyone sees it if a mod (Manage Messages or Manage Server) uses it, otherwise only the person asking does |
+| 🍭 | Right-click a message (long-press on mobile) > **Apps** > **Echo Stupid Question** | He repeats the message with one of 53 insults |
+| 🎄 | `/fest` and pick a prompt | He explains one of the 16 Candy Fest prompts |
+| 📢 | `/echo` | He says whatever you type |
+| 📜 | `/embed` | He posts a longer message, with an optional title, in a red box |
 
-On mobile, long-press the message instead of right-clicking. Echoes never ping anyone.
-`/embed` opens a popup with room for an optional title and up to 4000 characters.
-Change who can use each command in Server Settings > Integrations.
+He never pings anyone. When a mod uses `/fest`, everyone sees the answer. For anyone else, only they
+see it.
 
-## Answers in chat
+### Just ask him
 
-He also answers direct questions about the challenge without a command:
+He also answers in chat, no command needed:
 
-- **Reading tracker:** "how do I use the reading tracker?", "can someone explain the reading tracker?"
-- **Candy Fest prompts:** "what counts as a winter sport?", "does this count for the snow prompt?"
+- "How do I use the reading tracker?"
+- "What counts as a winter sport?"
+- "Does this count for the snow prompt?"
 
-He is deliberately cautious, so that he does not interrupt conversations about books.
-`test/ordinary-chat.txt` lists messages he must ignore: if he butts in somewhere, add the message
-there and adjust the patterns. He answers at most once every 5 minutes per channel, and gives the
-same Candy Fest answer at most every 30 minutes there. The limits are in `src/chat.js`, the steps in
-`src/reading-tracker.js` and the prompts in `src/candy-fest.js`.
+He stays out of ordinary book talk. If he misses your question, use `/fest`.
 
-## How it runs
+## Invite him
 
-The bot is a [Cloudflare Worker](https://developers.cloudflare.com/workers/). Discord sends each
-command to the Worker's URL, and the Worker replies. To hear ordinary chat, one Durable Object
-(`src/gateway.js`) keeps a live connection to Discord, which also shows the bot as online. It checks
-the connection every 40 seconds and reconnects if it drops. If it is down, commands still work.
+You need the **Manage Server** permission.
 
-## Setup
+1. **[Add Lord Licorice to your server](https://discord.com/oauth2/authorize?client_id=1587931732194103488&scope=bot+applications.commands&permissions=274877991936)**,
+   then choose the server and click **Authorize**.
+2. Leave the permissions ticked. He needs all five:
 
-Needs Node.js 22.19 or later and a Cloudflare account.
+   | Permission | Why |
+   | --- | --- |
+   | View Channels | To see questions |
+   | Send Messages | To answer them |
+   | Send Messages in Threads | To answer in threads |
+   | Embed Links | For his red boxes |
+   | Read Message History | To reply to a message |
 
-1. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications).
-   On the **Bot** page, turn on **Message Content Intent** so it can read questions in chat.
-2. Under **OAuth2 > URL Generator**, pick the `bot` and `applications.commands` scopes and the
-   **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links** and **Read Message History**
-   permissions. Open the URL to invite the bot.
-3. Run `npm install` and `cp .env.example .env`, then fill in the two values in `.env`.
-4. Sign in to Cloudflare and deploy. This prints the Worker's URL:
+3. To use him in a private channel, add him to it under **Edit Channel > Permissions**.
 
-   ```bash
-   npx cf auth login
-   npm run deploy
-   ```
+He doesn't need Administrator. Do not give a villain Administrator.
 
-5. Register the commands and point Discord at the Worker:
+## Decide who can use him
 
-   ```bash
-   npm run register -- https://lord-licorice.<your-subdomain>.workers.dev
-   ```
+| | Who can use it at first |
+| --- | --- |
+| **Echo Stupid Question** and `/fest` | Everyone |
+| `/echo` and `/embed` | People with **Manage Server** |
 
-After changing the code, run `npm run deploy` again. Run `npm run register` only when a command's
-name, description or options change.
+To choose for yourself:
 
-Lord Licorice's lines are in `src/lines.js`. Run the tests with `npm test`.
+1. Make a role, such as **Licorice Court**. It needs no special permissions.
+2. Give it to people you trust.
+3. On a computer, open **Server Settings > Integrations > Lord Licorice**.
+4. For **Echo Stupid Question**, `/echo` and `/embed`, turn off **@everyone** and add your role.
+
+Keep `/echo` and `/embed` to people you trust, because nobody in the channel can see who is speaking
+through him. `/fest` is fine for everyone.
+
+To keep him out of a channel, turn off **View Channel** for him there. People can still use
+**Echo Stupid Question** and `/fest` in it.
+
+## His limits
+
+Even villains need rest.
+
+| | Limit |
+| --- | --- |
+| **Echo Stupid Question** | About once every 10 seconds per person |
+| `/echo` | 2,000 characters |
+| `/embed` | 4,000 characters, plus a 256-character title |
+| Reading tracker answers in chat | Once every 5 minutes per channel |
+| The same Candy Fest answer in chat | Once every 30 minutes per channel |
+| Chat answers for one person | 3 in 1 minute, and 5 in 3 minutes |
+
+When he reaches a chat limit, he says nothing. `/fest` always works.
+
+## If something goes wrong
+
+| Problem | Try this |
+| --- | --- |
+| His commands don't show up | Restart Discord, and check that you have **Use Application Commands** |
+| He won't answer in chat | Check his five permissions in that channel. He may also have reached a limit, or not noticed an edited message |
+| "The gates are barred to me!" | Give him **View Channel**, **Send Messages** and **Embed Links** there |
+| He looks offline | Wait a few minutes. His commands should still work |
+
+## The small print
+
+To answer questions, he receives the messages in every channel he can see. He doesn't store them.
+See the [privacy policy](PRIVACY.md), [terms](TERMS.md) and [security policy](SECURITY.md).
+
+Want to change him or run your own copy? See [DEVELOPMENT.md](DEVELOPMENT.md).

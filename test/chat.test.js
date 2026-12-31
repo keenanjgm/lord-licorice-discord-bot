@@ -61,16 +61,34 @@ test('stays out of ordinary book chat', () => {
   assert.deepEqual(interrupted, []);
 });
 
-test('holds back after answering', () => {
-  const minute = 60_000;
-  const restraint = new Restraint();
-  const sport = findAnswer('what counts as a winter sport?');
-  const snow = findAnswer('what counts as snow?');
+const minute = 60_000;
 
-  assert.ok(restraint.allows('a', sport, 0));
-  assert.ok(!restraint.allows('a', snow, 4 * minute), 'one answer per channel every 5 minutes');
-  assert.ok(restraint.allows('b', snow, 4 * minute), 'other channels are separate');
-  assert.ok(restraint.allows('a', snow, 6 * minute));
-  assert.ok(!restraint.allows('a', sport, 20 * minute), 'no repeats within 30 minutes');
-  assert.ok(restraint.allows('a', sport, 31 * minute));
+test('answers different questions but does not repeat himself', () => {
+  const restraint = new Restraint();
+  const food = findAnswer('what counts as food?');
+  const snow = findAnswer('what counts as snow?');
+  const tracker = findAnswer('how do I use the reading tracker?');
+
+  assert.ok(restraint.allows('a', 'ann', snow, 0));
+  assert.ok(restraint.allows('a', 'bob', food, 0), 'a different question right away');
+  assert.ok(restraint.allows('a', 'cat', tracker, 0));
+  assert.ok(restraint.allows('b', 'bob', snow, 0), 'other channels are separate');
+  assert.ok(!restraint.allows('a', 'bob', tracker, 4 * minute), 'the tracker waits 5 minutes');
+  assert.ok(restraint.allows('a', 'bob', tracker, 5 * minute));
+  assert.ok(!restraint.allows('a', 'bob', snow, 29 * minute), 'the same prompt waits 30 minutes');
+  assert.ok(restraint.allows('a', 'bob', snow, 30 * minute));
+});
+
+test('limits how many answers one person gets', () => {
+  const restraint = new Restraint();
+  let topics = 0;
+  const ask = (userId, minutes) =>
+    restraint.allows('a', userId, { topic: `${topics++}`, repeatAfter: 0 }, minutes * minute);
+
+  assert.ok(ask('ann', 0) && ask('ann', 0.1) && ask('ann', 0.2));
+  assert.ok(!ask('ann', 0.9), 'a 4th within a minute');
+  assert.ok(ask('bob', 0.9), 'other people are not affected');
+  assert.ok(ask('ann', 1.2) && ask('ann', 1.3));
+  assert.ok(!ask('ann', 2.9), 'a 6th within 3 minutes');
+  assert.ok(ask('ann', 3));
 });
