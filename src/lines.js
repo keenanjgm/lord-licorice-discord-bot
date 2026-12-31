@@ -64,11 +64,19 @@ export const replies = {
   cannotSpeakHere: 'You have no voice in this channel, so you shall not borrow mine.',
   userCannotSend: (channel) => `You have no voice in ${channel}, so you shall not borrow mine.`,
   botCannotSend: (channel) =>
-    `The gates of ${channel} are barred to me! Grant me View Channel and Send Messages there.`,
+    `The gates of ${channel} are barred to me! Grant me View Channel, Send Messages and Embed Links there.`,
   cooldown: 'Patience, peasant! Let my last proclamation sink in for a few seconds.',
   error: 'Curses! Something has gumdropped up the works. Try again.',
 };
 
-export function randomProclamation() {
-  return proclamations[Math.floor(Math.random() * proclamations.length)];
-}
+// Said above the reading tracker steps.
+export const trackerGreetings = [
+  'SIGH. Must I explain EVERYTHING in this kingdom?',
+  'You need instructions to READ? Very well. Sit. Listen.',
+  'Ah, the reading tracker. My least favorite invention.',
+  'Fine! But I am only telling you so that you will stop asking.',
+  'Gather round, bookworms. I shall say this once. Every five minutes.',
+  'I had hoped you would never figure this out. Curses.',
+];
+
+export const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];

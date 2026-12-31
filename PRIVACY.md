@@ -3,16 +3,19 @@
 Last updated: December 30, 2026
 
 This policy explains what the Lord Licorice Discord bot ("the bot") does with data. The bot has no
-database. It cannot read your server's messages in general: it only receives a message when
-someone uses a command on it. The bot runs on Cloudflare Workers.
+database. It receives the messages sent in channels it can see, so that it can answer questions
+about the reading tracker and Candy Fest prompts. It checks each one automatically as it arrives and does not store or log
+the text. The bot runs on Cloudflare Workers.
 
 ## What the bot handles
 
 | Data | When | Why | How long it is kept |
 | --- | --- | --- | --- |
+| Messages sent in channels the bot can see | Someone sends a message | To spot questions about the reading tracker and Candy Fest prompts | Not stored by the bot |
+| Channel ID | The bot answers a question in chat | To log the reply and avoid repeating it | In Cloudflare's logs for up to 7 days |
 | The selected message's text, link, and its author's display name and avatar | Someone uses **Echo Stupid Question** | To post the echo | Not stored by the bot |
-| The text typed into `/echo` | Someone uses `/echo` | To post the message | Not stored by the bot |
-| Username, user ID and channel ID | Someone uses `/echo` | To log who used it, in case of abuse | In Cloudflare's logs for up to 7 days |
+| The text typed into `/echo` or `/embed` | Someone uses `/echo` or `/embed` | To post the message | Not stored by the bot |
+| Username, user ID and channel ID | Someone uses `/echo` or `/embed` | To log who used it, in case of abuse | In Cloudflare's logs for up to 7 days |
 | User ID and server ID | Someone uses **Echo Stupid Question** | To apply the cooldown | In a short-lived Cloudflare counter |
 | Request and error details, without message text | Someone uses a command | To run the bot and fix problems | In Cloudflare's logs for up to 7 days |
 
@@ -34,10 +37,11 @@ requires it. Cloudflare handles data under its own
 
 ## Your choices
 
-You can ask what the logs hold about you, or ask for it to be deleted, by
-[opening an issue](https://github.com/keenanjgm/lord-licorice-discord-bot/issues). Issues are
-public, so leave out personal information and just ask to be contacted. Server managers can stop
-all processing in their server by removing the bot.
+You can ask what the logs hold about you, or ask for it to be deleted, by [opening an
+issue](https://github.com/keenanjgm/lord-licorice-discord-bot/issues). Issues are public, so leave
+out personal information and just ask to be contacted. To keep the bot from seeing a channel, a
+server manager can remove its View Channel permission there. Server managers can stop all processing
+in their server by removing the bot.
 
 ## Changes
 

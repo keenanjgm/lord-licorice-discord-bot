@@ -1,10 +1,12 @@
 // The small part of the Discord API this bot needs.
 // Reference: https://discord.com/developers/docs/interactions/receiving-and-responding
 
-export const InteractionType = { Ping: 1, Command: 2 };
-export const ResponseType = { Pong: 1, Message: 4 };
+export const InteractionType = { Ping: 1, Command: 2, ModalSubmit: 5 };
+export const ResponseType = { Pong: 1, Message: 4, Modal: 9 };
 export const CommandType = { Slash: 1, Message: 3 };
 export const OptionType = { String: 3, Channel: 7 };
+export const ComponentType = { TextInput: 4, Label: 18 };
+export const TextInputStyle = { Short: 1, Paragraph: 2 };
 export const ChannelType = {
   Text: 0,
   Announcement: 5,
@@ -20,6 +22,7 @@ export const Permission = {
   SendMessagesInThreads: 1n << 38n,
 };
 export const EPHEMERAL = 1 << 6;
+export const LICORICE_RED = 0x8b0000;
 
 const API = 'https://discord.com/api/v10';
 // Discord requires this format and may block requests without it.
@@ -44,6 +47,21 @@ function fromHex(hex) {
   return Uint8Array.from(hex.match(/../g), (byte) => parseInt(byte, 16));
 }
 
+const encode = (text) => new TextEncoder().encode(text);
+
+// Ties a popup to the person and channel it was opened for, so neither can be swapped.
+export async function sealPopup(token, userId, channelId) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encode(token),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const seal = await crypto.subtle.sign('HMAC', key, encode(`${userId}:${channelId}`));
+  return Array.from(new Uint8Array(seal), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 // Discord signs every request. Anything unsigned did not come from Discord.
 export async function isFromDiscord(request, body, publicKey) {
   const signature = fromHex(request.headers.get('X-Signature-Ed25519'));
@@ -57,6 +75,5 @@ export async function isFromDiscord(request, body, publicKey) {
     false,
     ['verify'],
   );
-  const signed = new TextEncoder().encode(timestamp + body);
-  return crypto.subtle.verify({ name: 'Ed25519' }, key, signature, signed);
+  return crypto.subtle.verify({ name: 'Ed25519' }, key, signature, encode(timestamp + body));
 }

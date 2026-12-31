@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
 import { commands } from '../src/commands.js';
 import { EPHEMERAL, Permission } from '../src/discord.js';
-import worker from '../src/index.js';
+import worker from '../src/handler.js';
 import { replies } from '../src/lines.js';
 
 const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
@@ -79,7 +79,7 @@ test('answers a signed ping and rejects unsigned or altered requests', async () 
 });
 
 test('command definitions are valid', () => {
-  assert.equal(commands.size, 2);
+  assert.equal(commands.size, 4);
   for (const { definition } of commands.values()) {
     assert.ok(definition.name.length <= 32);
     assert.doesNotThrow(() => JSON.stringify(definition));
@@ -140,4 +140,70 @@ test('a stupid question is refused privately when it should be', async () => {
   await assertWhisper(await send(command(stupid('hi', '99'))), replies.ownMessage);
   await assertWhisper(await send(command(stupid(), '0')), replies.cannotSpeakHere);
   await assertWhisper(await send(command(stupid()), { cooldown: false }), replies.cooldown);
+});
+
+const submit = (customId, message, title = '') => ({
+  ...command(),
+  type: 5,
+  data: {
+    custom_id: customId,
+    components: [
+      { type: 18, component: { type: 4, custom_id: 'title', value: title } },
+      { type: 18, component: { type: 4, custom_id: 'message', value: message } },
+    ],
+  },
+});
+
+test('/embed opens a popup and posts what was written', async () => {
+  const picked = { id: '8', type: 0, permissions: canPost };
+  const popup = await (
+    await send(
+      command({
+        name: 'embed',
+        options: [{ name: 'channel', value: '8' }],
+        resolved: { channels: { 8: picked } },
+      }),
+    )
+  ).json();
+  assert.equal(popup.type, 9);
+  assert.ok(popup.data.custom_id.length <= 100);
+
+  const discord = stubDiscord(200);
+  mock.method(console, 'log', () => {});
+  const text = `line one\n${'x'.repeat(3900)}`;
+  const response = await send(submit(popup.data.custom_id, text, 'Hear ye'));
+  const [url, init] = discord.mock.calls[0].arguments;
+  assert.equal(url, 'https://discord.com/api/v10/channels/8/messages');
+  const [posted] = JSON.parse(init.body).embeds;
+  assert.equal(posted.title, 'Hear ye');
+  assert.equal(posted.description, text);
+  await assertWhisper(response, replies.echoed('<#8>'));
+
+  // The same popup cannot be pointed at another channel.
+  const swapped = popup.data.custom_id.replace('embed:8:', 'embed:9:');
+  await assertWhisper(await send(submit(swapped, 'hi')), replies.error);
+  await assertWhisper(await send(submit(popup.data.custom_id, '  ')), replies.nothingToEcho);
+  assert.equal(discord.mock.callCount(), 1);
+});
+
+test('/embed refuses before opening the popup when the user cannot post', async () => {
+  const response = await send(command({ name: 'embed' }, '0'));
+  await assertWhisper(response, replies.userCannotSend('<#2>'));
+});
+
+test('/fest explains every prompt publicly', async () => {
+  const { choices } = commands.get('fest').definition.options[0];
+  assert.equal(choices.length, 16);
+  for (const { name, value } of choices) {
+    assert.ok(name.length <= 100);
+    const { data } = await (
+      await send(command({ name: 'fest', options: [{ name: 'prompt', value }] }))
+    ).json();
+    assert.equal(data.flags, undefined);
+    assert.ok(data.embeds[0].title && data.embeds[0].description);
+  }
+  const { data } = await (
+    await send(command({ name: 'fest', options: [{ name: 'prompt', value: 'sport' }] }))
+  ).json();
+  assert.equal(data.embeds[0].description, 'Any sport in the Winter Olympic games. Use Google.');
 });

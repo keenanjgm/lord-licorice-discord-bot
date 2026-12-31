@@ -8,7 +8,8 @@ server you manage.
 
 ## What the bot does
 
-The bot repeats messages in a Discord server when someone asks it to. Its replies tease people for
+The bot repeats messages in a Discord server when someone asks it to, and answers questions about
+the reading tracker and Candy Fest reading prompts. Its replies tease people for
 comedy. They are not statements of fact about anyone.
 
 ## Using the bot
