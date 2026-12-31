@@ -2,7 +2,7 @@
 // Commands do not use this: Discord sends those to the Worker directly.
 // Reference: https://discord.com/developers/docs/events/gateway
 import { DurableObject } from 'cloudflare:workers';
-import { findAnswer, Restraint } from './chat.js';
+import { respondTo, Restraint } from './chat.js';
 import { callDiscord } from './discord.js';
 
 const GATEWAY_URL = 'https://gateway.discord.gg/?v=10&encoding=json';
@@ -16,6 +16,7 @@ export class Gateway extends DurableObject {
   socket = null;
   sequence = null;
   acknowledged = true;
+  botId = null;
   restraint = new Restraint();
 
   // Called on a schedule. Starts the heartbeat loop if it is not already running.
@@ -79,8 +80,10 @@ export class Gateway extends DurableObject {
     else if (op === Op.Heartbeat) this.heartbeat();
     else if (op === Op.Reconnect || op === Op.InvalidSession) this.disconnect('asked to reconnect');
     else if (op === Op.Hello) this.identify();
-    else if (op === Op.Dispatch && t === 'READY') console.log({ event: 'gateway ready' });
-    else if (op === Op.Dispatch && t === 'MESSAGE_CREATE') this.ctx.waitUntil(this.answer(d));
+    else if (op === Op.Dispatch && t === 'READY') {
+      this.botId = d.user.id;
+      console.log({ event: 'gateway ready' });
+    } else if (op === Op.Dispatch && t === 'MESSAGE_CREATE') this.ctx.waitUntil(this.answer(d));
   }
 
   identify() {
@@ -97,9 +100,10 @@ export class Gateway extends DurableObject {
     });
   }
 
-  async answer({ id, channel_id: channelId, author, content }) {
+  async answer(message) {
+    const { id, channel_id: channelId, author } = message;
     if (author.bot) return;
-    const answer = findAnswer(content);
+    const answer = respondTo(message, this.botId);
     if (!answer || !this.restraint.allows(channelId, author.id, answer)) return;
 
     try {

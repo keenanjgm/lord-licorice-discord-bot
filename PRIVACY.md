@@ -11,9 +11,9 @@ does not store or log the text. The bot runs on Cloudflare Workers.
 
 | Data | When | Why | How long it is kept |
 | --- | --- | --- | --- |
-| Messages sent in channels the bot can see | Someone sends a message | To spot questions about the reading tracker and Candy Fest prompts | Not stored by the bot |
-| Channel ID | The bot answers a question in chat | To log the reply and avoid repeating it | In Cloudflare's logs for up to 7 days |
-| User ID of the person asking | The bot answers a question in chat | To limit how many answers one person gets | In memory only, until the bot restarts |
+| Messages sent in channels the bot can see | Someone sends a message | To spot questions about the reading tracker and Candy Fest prompts, and insults aimed at the bot | Not stored by the bot |
+| Channel ID | The bot answers in chat | To log the reply and avoid repeating it | In Cloudflare's logs for up to 7 days |
+| User ID of the person asking | The bot answers in chat | To limit how many answers one person gets | In memory only, until the bot restarts |
 | The selected message's text, link, and its author's display name and avatar | Someone uses **Echo Stupid Question** | To post the echo | Not stored by the bot |
 | The text typed into `/echo` or `/embed` | Someone uses `/echo` or `/embed` | To post the message | Not stored by the bot |
 | Username, user ID and channel ID | Someone uses **Echo Stupid Question**, `/echo` or `/embed` | To log who used it, in case of abuse | In Cloudflare's logs for up to 7 days |

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { findAnswer, Restraint } from '../src/chat.js';
+import { findAnswer, respondTo, Restraint } from '../src/chat.js';
 
 const topic = (text) => findAnswer(text)?.topic ?? null;
 
@@ -35,6 +35,9 @@ test('answers direct questions about each prompt', () => {
     ['What counts as "festive feeling"?', 'festive'],
     ['what counts as a short story collection', 'short'],
     ['what counts as translated?', 'translated'],
+    ['does blank count for translated', 'translated'],
+    ['would Babel count towards translated?', 'translated'],
+    ['can I count Heartless for villain?', 'licorice'],
     ['what counts as food?', 'food'],
     ['would this work for the food prompt?', 'food'],
     ['what does "makes you nostalgic" mean', 'nostalgic'],
@@ -55,10 +58,113 @@ test('answers direct questions about each prompt', () => {
   }
 });
 
+test('answers "does this book count for that prompt?" however it is put', () => {
+  const prompts = [
+    ['Queen Frostine', 'frostine'],
+    ['Mr. Mint', 'mint'],
+    ['grandma nutt', 'nutt'],
+    ['villain', 'licorice'],
+    ['festive', 'festive'],
+    ['short stories', 'short'],
+    ['translated', 'translated'],
+    ['food', 'food'],
+    ['nostalgic', 'nostalgic'],
+    ['snow', 'snow'],
+    ['gifted', 'gifted'],
+    ['winter sport', 'sport'],
+    ['YA', 'ya'],
+    ['animal companion', 'animal'],
+    ['"game"', 'game'],
+    ['judged by cover', 'cover'],
+  ];
+  for (const [name, prompt] of prompts) {
+    for (const text of [
+      `does Happy Place count for ${name}`,
+      `Would "Happy Place" by Emily Henry count for the ${name} category??`,
+      `wouldn't Happy Place count for ${name}`,
+      `does The Idea of You count for the ${name} one`,
+      `does Dr. Jekyll and Mr. Hyde count for ${name} 😭😭`,
+      `would "Are You There God? It's Me, Margaret." count towards ${name}?`,
+      `does Happy Place count for ${name} if I read it last year`,
+      `does anyone know if Happy Place counts for ${name}?`,
+      `hey all!! would this count for like ${name} lol <:sob:123>`,
+    ]) {
+      assert.equal(topic(text), `fest ${prompt}`, text);
+    }
+  }
+});
+
 test('stays out of ordinary book chat', () => {
   const chat = readFileSync(new URL('./ordinary-chat.txt', import.meta.url), 'utf8');
   const interrupted = chat.split('\n').filter((line) => findAnswer(line));
   assert.deepEqual(interrupted, []);
+});
+
+const HIM = '99';
+const replyTo = (id, content) => ({
+  content,
+  message_reference: { message_id: '1' },
+  referenced_message: id && { author: { id } },
+});
+
+test('leaves people replying to each other alone', () => {
+  const question = 'does Happy Place count for snow?';
+  const topicOf = (message) => respondTo(message, HIM)?.topic;
+  assert.equal(topicOf({ content: question }), 'fest snow', 'an ordinary message');
+  assert.equal(topicOf(replyTo('5', question)), undefined, 'a reply to another person');
+  assert.equal(topicOf(replyTo(null, question)), undefined, 'a reply to a deleted message');
+  assert.equal(topicOf(replyTo(HIM, question)), 'fest snow', 'a reply to him');
+});
+
+test('takes offense when someone is rude to him', () => {
+  for (const text of [
+    'bad bot',
+    'Bad robot!!',
+    'BAD BOT 😡',
+    'you stupid bot',
+    "you're so mean",
+    'wow rude',
+    'rude.',
+    "you're the worst",
+    'ur useless',
+    'I hate you',
+    'shut up',
+    'nobody asked',
+    'you suck lol',
+    'this bot is so dumb',
+    'fuck you lord licorice',
+    'are you stupid?',
+    'ok loser',
+    "someone unplug him",
+    'boooo',
+  ]) {
+    assert.equal(respondTo(replyTo(HIM, text), HIM)?.topic, 'comeback', text);
+  }
+  assert.ok(respondTo({ content: '<@99> bad bot', mentions: [{ id: HIM }] }, HIM), 'a mention');
+});
+
+test('does not take offense at everything', () => {
+  for (const text of [
+    'good bot',
+    'not a bad bot',
+    'not bad',
+    "you're not useless",
+    'thank you!',
+    'lmaooo',
+    'oh I feel so dumb now',
+    "I'm an idiot, thanks",
+    'my bad',
+    'that book was so stupid',
+    'what do you mean?',
+    'did you mean the tracker',
+    "I don't hate you",
+    'the villain is the worst part of that book',
+    'too bad, I liked that one',
+  ]) {
+    assert.equal(respondTo(replyTo(HIM, text), HIM), null, text);
+  }
+  assert.equal(respondTo(replyTo('5', 'bad bot'), HIM), null, 'about another bot');
+  assert.equal(respondTo({ content: 'bad bot', mentions: [] }, HIM), null, 'not aimed at him');
 });
 
 const minute = 60_000;

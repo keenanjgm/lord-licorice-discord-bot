@@ -1,6 +1,7 @@
 // Decides whether a chat message is asking about the challenge, and what to answer.
 // He would rather miss a question than interrupt a conversation about books.
 import { festEmbed, festQuestion } from './candy-fest.js';
+import { comeback, isInsult } from './insults.js';
 import { asksAboutTracker, trackerReply } from './reading-tracker.js';
 
 const MINUTE = 60_000;
@@ -12,12 +13,16 @@ const PERSON_LIMITS = [
 ];
 const LONGEST_PERIOD = Math.max(...PERSON_LIMITS.map(({ period }) => period));
 
-// Lower case, without quotes, commas or formatting, so patterns only deal with words.
+// Lower case and only words, so patterns do not have to deal with punctuation or emoji.
+// Titles such as "Are You There God?" and Dr. Jekyll do not end a sentence.
 export const sentences = (text) =>
   text
     .toLowerCase()
-    .replace(/['’"“”*_`~,()]/g, '')
-    .replace(/\bmr\./g, 'mr')
+    .replace(/<[^<>\s]*>/g, ' ') // Mentions and custom emoji
+    .replace(/["“][^"“”\n]*["”]/g, (title) => title.replace(/[.!?]/g, ''))
+    .replace(/\b(dr|mrs?|ms|st|jr|sr|vs|[a-z])\./g, '$1')
+    .replace(/['’]/g, '')
+    .replace(/[^\p{L}\p{N}\s.!?]/gu, ' ')
     .replace(/[^\S\n]+/g, ' ')
     .split(/[.!?\n]+/)
     .map((sentence) => sentence.trim());
@@ -37,6 +42,21 @@ export function findAnswer(text) {
     }
   }
   return null;
+}
+
+// Decides what to say to a Discord message, if anything. People replying to each other are having a
+// conversation, so he leaves them alone. Insults only count when they are aimed at him.
+export function respondTo(message, botId) {
+  const { content, message_reference: reference, referenced_message: original, mentions } = message;
+  const isReplyToHim = Boolean(botId) && original?.author?.id === botId;
+  if (reference && !isReplyToHim) return null;
+
+  const answer = findAnswer(content);
+  if (answer) return answer;
+
+  const isToHim = isReplyToHim || mentions?.some(({ id }) => id === botId);
+  if (!isToHim || !sentences(content).some(isInsult)) return null;
+  return { topic: 'comeback', repeatAfter: 0, message: comeback() };
 }
 
 // Remembers what was said where, so he does not repeat himself, and to whom, so that one person

@@ -70,6 +70,24 @@ export const replies = {
 };
 
 // Said above the reading tracker steps.
+export const comebacks = [
+  'You DARE speak to Lord Licorice in this manner?!',
+  'Bad? BAD?! I am the VILLAIN. That is the whole job, darling.',
+  'I have been insulted by gumdrops with more bite than you.',
+  'Guards! Take this one to the Molasses Swamp.',
+  'Say that again, but slower, and from inside my dungeon.',
+  'How adorable. It thinks its opinion matters.',
+  'I shall add your name to the list. It is a long list. You are not special.',
+  'Such bold words from someone who needed MY help.',
+  'I answer your foolish questions for FREE, and THIS is my thanks?',
+  'My mustache has more dignity than your entire bloodline.',
+  'Careful, peasant. I know which prompts you have not finished.',
+  'I would be hurt, but I had my heart replaced with licorice years ago.',
+  'Your insult has been received, reviewed, and found to be poorly written.',
+  'Kneel, apologize, and I may let you keep your bookmarks.',
+  'You wound me. Just kidding. Bats, fetch my cape.',
+];
+
 export const trackerGreetings = [
   'SIGH. Must I explain EVERYTHING in this kingdom?',
   'You need instructions to READ? Very well. Sit. Listen.',

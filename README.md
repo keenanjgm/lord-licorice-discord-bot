@@ -25,7 +25,11 @@ He also answers in chat, no command needed:
 - "What counts as a winter sport?"
 - "Does this count for the snow prompt?"
 
-He stays out of ordinary book talk. If he misses your question, use `/fest`.
+He stays out of ordinary book talk, and ignores people replying to each other. If he misses your question, use `/fest`.
+
+### Do not insult him
+
+Reply to him, or @ him, with "bad bot" and he will have something to say about it.
 
 ## Invite him
 

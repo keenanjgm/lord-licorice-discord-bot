@@ -20,14 +20,14 @@ const PROMPTS = {
     text: "Read a book that's **FRESH**! Fresh off the press (new release), fresh author (debut), or fresh genre (a genre you've never read before).",
   },
   nutt: {
-    name: '(?:gramma|grandma|granny) nutt',
+    name: '(?:gramma|grandma|granny) nutt?',
     nickname: 'nutt|elderly(?: protagonist| mc)?',
     label: 'Gramma Nutt (elderly protagonist)',
     title: '🥜 Gramma Nutt',
     text: 'Read a book with **an elderly protagonist**!',
   },
   licorice: {
-    name: 'villains? perspective|villain pov',
+    name: 'villains? (?:perspective|pov|mc)',
     nickname: 'lord licorice|licorice|villain',
     label: 'Lord Licorice (villain)',
     title: '🖤🍬 Me, the Great and Powerful',
@@ -69,7 +69,7 @@ const PROMPTS = {
     text: 'Did you read it as a kid? It counts! Did it remind you of your childhood? It counts! Did it make you feel nostalgic? **IT COUNTS!**',
   },
   snow: {
-    name: 'snow on (?:the |a )?cover',
+    name: 'snow on (?:the |a )?cover|snowy? cover',
     nickname: 'snow',
     label: 'Snow on the Cover',
     title: '❄️ Snow on the Cover',
@@ -111,7 +111,7 @@ const PROMPTS = {
     text: 'Do they play board games? D&D? Maybe they are a game theory professor (*Crazy Rich Asians*). ANYTHING THAT MEANS GAME!',
   },
   cover: {
-    name: 'judged by (?:the |its |a )?cover',
+    name: 'judg(?:ed?|ing) (?:a book )?by (?:the |its |a )?cover',
     nickname: 'judged|judge',
     label: 'Judged by Cover',
     title: '👀 Judged by Cover',
@@ -138,6 +138,19 @@ const PROMPT = '(?:prompts?|squares?|category)';
 const AS = '(?:as|for|under|towards?)';
 const TRAILING = '(?: (?:again|exactly|though|tho|please|pls|lol|here|then|anyway))*$';
 
+// The most common question: "does/would <book> count for <prompt>?" Skips statements, such as
+// "that would count for snow" and "I do think it counts for snow".
+const COUNT = '(?:counts?|counted|qualif(?:y|ies))';
+const ADVERB =
+  '(?:not|also|still|even|only|just|maybe|definitely|def|totally|probably|prob|absolutely|technically)';
+const ASKING_IF = `(?:${[
+  `(?<!\\b(?:i|you|we|it|that|this|these|those|they|he|she|which|who|if) )\\b(?:does|do|did|would|will|can|could|should)\\b(?! (?:${ADVERB} )*(?:${COUNT}|fits?|works?)\\b)`,
+  '^(?:(?:so|but|and|wait|ok|okay|hey|um) )*(?:doesnt|dont|wouldnt|wont|couldnt|shouldnt)\\b',
+  '\\b(?:know|wonder|wondering|sure|asking) (?:if|whether)\\b',
+].join('|')})`;
+const FILLER = `(?:(?:the|a|an|this|that|my|our|like|being|${PROMPT}) )*`;
+const END = `(?= *$| (?:${PROMPT}|ones?|books?|if|because|bc|cuz|cause|since|or|and|when|even|though|tho|too|also|still|please|pls|plz|lol|lmao|lmfao|haha|here|then|anyway|again|exactly|right|guys|yall|do you|you think)\\b)`;
+
 const questions = Object.entries(PROMPTS).map(([value, { name, nickname }]) => {
   const any = `(?:${name}|${nickname})`;
   const clear = `(?:${name}|${any} ${PROMPT})\\b`;
@@ -146,9 +159,12 @@ const questions = Object.entries(PROMPTS).map(([value, { name, nickname }]) => {
     `\\bwhat(?: all| would| books?| kinds? of books?)? (?:counts?|qualif(?:y|ies)) ${AS} ${THE}${any}(?: ${PROMPT})?${TRAILING}`,
     `\\bwhat (?:fits?|works?)(?: ${AS})? ${THE}${any} ${PROMPT}${TRAILING}`,
     // does curling count as a winter sport?
-    `\\b(?:does|do|would|will|did|can|could)\\b.* (?:count|counts|qualify) ${AS} ${THE}${clear}`,
-    `\\b(?:does|do|would|will|can|could)\\b.* (?:fit|work)(?: ${AS})? ${THE}${any} ${PROMPT}\\b`,
+    `${ASKING_IF}.* ${COUNT} as ${THE}${clear}`,
+    // does Happy Place count for snow? ("count as" needs the full name: "does he count as a villain?")
+    `${ASKING_IF}.* ${COUNT} (?:for|under|towards?) ${FILLER}(?:${name}|${any}${END})`,
+    `${ASKING_IF}.* (?:fits?|works?)(?: ${AS})? ${THE}${any} ${PROMPT}\\b`,
     // can I use this for the snow prompt?
+    `\\b(?:can|could) (?:i|we) count .+ for ${FILLER}${any}${END}`,
     `\\b(?:can|could) (?:i|we|you) (?:count|use) .+ ${AS} ${THE}${clear}`,
     // what is the snow prompt? how does it work?
     `\\b(?:whats|what is|explain) ${THE}(?:${name}(?: ${PROMPT})?|${any} ${PROMPT})(?: mean| about)?${TRAILING}`,
@@ -159,7 +175,7 @@ const questions = Object.entries(PROMPTS).map(([value, { name, nickname }]) => {
 });
 
 // Asking for books, not for an explanation.
-const WANTS_BOOKS = /\b(?:recs?|recommend\w*|suggest\w*|ideas?)\b/;
+const WANTS_BOOKS = /\b(?:recs?|recommend\w*|suggest\w*|ideas)\b/;
 
 // Takes one sentence, as prepared by `sentences` in chat.js.
 export const festQuestion = (sentence) =>
