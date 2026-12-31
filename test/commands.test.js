@@ -120,19 +120,33 @@ test('/echo explains empty text, a barred channel, and Discord errors', async ()
   await assertWhisper(await send(command(echo('hi'))), replies.error);
 });
 
-test('a stupid question is quoted publicly with a link', async () => {
-  const { data } = await (await send(command(stupid()))).json();
-  const [embed] = data.embeds;
-  assert.equal(data.flags, undefined);
+test('a stupid question is posted as his own message, with a link', async () => {
+  const discord = stubDiscord(200);
+  const log = mock.method(console, 'log', () => {});
+  const response = await send(command(stupid()));
+  const [url, init] = discord.mock.calls[0].arguments;
+  const message = JSON.parse(init.body);
+  const [embed] = message.embeds;
+  assert.equal(url, 'https://discord.com/api/v10/channels/2/messages');
   assert.equal(embed.description, '>>> is water wet?');
   assert.equal(embed.author.name, 'Gloppy asks...');
   assert.equal(embed.author.url, 'https://discord.com/channels/1/2/3');
-  assert.deepEqual(data.allowed_mentions, { parse: [] });
+  assert.deepEqual(message.allowed_mentions, { parse: [] });
+  assert.equal(log.mock.calls[0].arguments[0].username, 'tester');
+  await assertWhisper(response, replies.echoed('<#2>'));
+});
+
+test('a stupid question explains when he cannot post there', async () => {
+  stubDiscord(403);
+  await assertWhisper(await send(command(stupid())), replies.botCannotSend('<#2>'));
 });
 
 test('very long questions still fit in an embed', async () => {
-  const { data } = await (await send(command(stupid('x'.repeat(5000))))).json();
-  assert.ok(data.embeds[0].description.length <= 4096);
+  const discord = stubDiscord(200);
+  mock.method(console, 'log', () => {});
+  await send(command(stupid('x'.repeat(5000))));
+  const { embeds } = JSON.parse(discord.mock.calls[0].arguments[1].body);
+  assert.ok(embeds[0].description.length <= 4096);
 });
 
 test('a stupid question is refused privately when it should be', async () => {

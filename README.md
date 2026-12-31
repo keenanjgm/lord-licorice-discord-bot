@@ -15,7 +15,7 @@ the Candy Fest reading challenge, and would honestly prefer that you didn't read
 | 📜 | `/embed` | He posts a longer message, with an optional title, in a red box |
 
 He never pings anyone. When a mod uses `/fest`, everyone sees the answer. For anyone else, only they
-see it.
+see it. With the other three, nobody in the channel can see who made him speak.
 
 ### Just ask him
 
@@ -61,11 +61,11 @@ To choose for yourself:
 3. On a computer, open **Server Settings > Integrations > Lord Licorice**.
 4. For **Echo Stupid Question**, `/echo` and `/embed`, turn off **@everyone** and add your role.
 
-Keep `/echo` and `/embed` to people you trust, because nobody in the channel can see who is speaking
-through him. `/fest` is fine for everyone.
+Keep these three to people you trust, because nobody in the channel can see who is speaking through
+him. `/fest` is fine for everyone.
 
 To keep him out of a channel, turn off **View Channel** for him there. People can still use
-**Echo Stupid Question** and `/fest` in it.
+`/fest` in it.
 
 ## His limits
 

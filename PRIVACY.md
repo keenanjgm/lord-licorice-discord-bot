@@ -16,7 +16,7 @@ does not store or log the text. The bot runs on Cloudflare Workers.
 | User ID of the person asking | The bot answers a question in chat | To limit how many answers one person gets | In memory only, until the bot restarts |
 | The selected message's text, link, and its author's display name and avatar | Someone uses **Echo Stupid Question** | To post the echo | Not stored by the bot |
 | The text typed into `/echo` or `/embed` | Someone uses `/echo` or `/embed` | To post the message | Not stored by the bot |
-| Username, user ID and channel ID | Someone uses `/echo` or `/embed` | To log who used it, in case of abuse | In Cloudflare's logs for up to 7 days |
+| Username, user ID and channel ID | Someone uses **Echo Stupid Question**, `/echo` or `/embed` | To log who used it, in case of abuse | In Cloudflare's logs for up to 7 days |
 | User ID and server ID | Someone uses **Echo Stupid Question** | To apply the cooldown | In a short-lived Cloudflare counter |
 | Request and error details, without message text | Someone uses a command | To run the bot and fix problems | In Cloudflare's logs for up to 7 days |
 

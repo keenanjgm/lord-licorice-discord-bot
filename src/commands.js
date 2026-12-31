@@ -200,6 +200,7 @@ function avatarUrl({ id, avatar }) {
 }
 
 // Right-click a message > Apps: echo it back as a stupid question.
+// Posted as his own message, because a reply would show everyone who used which command.
 const echoStupidQuestion = {
   definition: {
     ...inServersOnly,
@@ -221,7 +222,7 @@ const echoStupidQuestion = {
     const question =
       content.length > MAX_QUOTE_LENGTH ? `${content.slice(0, MAX_QUOTE_LENGTH)}…` : content;
 
-    return reply({
+    return speak(env, 'stupid question', member.user, channel.id, {
       content: `**${pick(proclamations)}**`,
       embeds: [
         {
@@ -234,7 +235,6 @@ const echoStupidQuestion = {
           description: `>>> ${question}`,
         },
       ],
-      allowed_mentions: noPings,
     });
   },
 };
