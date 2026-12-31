@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { findAnswer, respondTo, Restraint } from '../src/chat.js';
+import { normalLimits } from '../src/limits.js';
 
 const topic = (text) => findAnswer(text)?.topic ?? null;
 
@@ -171,30 +172,39 @@ const minute = 60_000;
 
 test('answers different questions but does not repeat himself', () => {
   const restraint = new Restraint();
-  const food = findAnswer('what counts as food?');
-  const snow = findAnswer('what counts as snow?');
-  const tracker = findAnswer('how do I use the reading tracker?');
+  const ask = (channelId, userId, text, minutes, limits = normalLimits) =>
+    restraint.allows({ guildId: 'g', channelId, userId }, findAnswer(text), limits, minutes * minute);
+  const food = 'what counts as food?';
+  const snow = 'what counts as snow?';
+  const tracker = 'how do I use the reading tracker?';
 
-  assert.ok(restraint.allows('a', 'ann', snow, 0));
-  assert.ok(restraint.allows('a', 'bob', food, 0), 'a different question right away');
-  assert.ok(restraint.allows('a', 'cat', tracker, 0));
-  assert.ok(restraint.allows('b', 'bob', snow, 0), 'other channels are separate');
-  assert.ok(!restraint.allows('a', 'bob', tracker, 4 * minute), 'the tracker waits 5 minutes');
-  assert.ok(restraint.allows('a', 'bob', tracker, 5 * minute));
-  assert.ok(!restraint.allows('a', 'bob', snow, 29 * minute), 'the same prompt waits 30 minutes');
-  assert.ok(restraint.allows('a', 'bob', snow, 30 * minute));
+  assert.ok(ask('a', 'ann', snow, 0));
+  assert.ok(ask('a', 'bob', food, 0), 'a different question right away');
+  assert.ok(ask('a', 'cat', tracker, 0));
+  assert.ok(ask('b', 'bob', snow, 0), 'other channels are separate');
+  assert.ok(!ask('a', 'bob', tracker, 4), 'the tracker waits 5 minutes');
+  assert.ok(ask('a', 'bob', tracker, 5));
+  assert.ok(!ask('a', 'bob', snow, 29), 'the same prompt waits 30 minutes');
+  assert.ok(ask('a', 'bob', snow, 29, { ...normalLimits, 'same-prompt': 10 }), 'or less, if set');
+  assert.ok(!ask('c', 'bob', snow, 60, { ...normalLimits, chat: false }), 'or never, if off');
 });
 
 test('limits how many answers one person gets', () => {
   const restraint = new Restraint();
   let topics = 0;
-  const ask = (userId, minutes) =>
-    restraint.allows('a', userId, { topic: `${topics++}`, repeatAfter: 0 }, minutes * minute);
+  const ask = (userId, minutes, guildId = 'g', limits = normalLimits) =>
+    restraint.allows(
+      { guildId, channelId: 'a', userId },
+      { topic: `${topics++}` },
+      limits,
+      minutes * minute,
+    );
 
   assert.ok(ask('ann', 0) && ask('ann', 0.1) && ask('ann', 0.2));
   assert.ok(!ask('ann', 0.9), 'a 4th within a minute');
+  assert.ok(ask('ann', 0.9, 'other'), 'other servers are separate');
   assert.ok(ask('bob', 0.9), 'other people are not affected');
   assert.ok(ask('ann', 1.2) && ask('ann', 1.3));
   assert.ok(!ask('ann', 2.9), 'a 6th within 3 minutes');
-  assert.ok(ask('ann', 3));
+  assert.ok(ask('ann', 2.9, 'g', { ...normalLimits, 'per-3-minutes': 6 }), 'unless the server allows it');
 });

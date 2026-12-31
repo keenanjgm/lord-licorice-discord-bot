@@ -5,13 +5,6 @@ import { comeback, isInsult } from './insults.js';
 import { asksAboutTracker, trackerReply } from './reading-tracker.js';
 
 const MINUTE = 60_000;
-const TRACKER_GAP = 5 * MINUTE; // Before explaining the reading tracker again in a channel
-const FEST_GAP = 30 * MINUTE; // Before giving the same Candy Fest answer again in a channel
-const PERSON_LIMITS = [
-  { answers: 3, period: MINUTE },
-  { answers: 5, period: 3 * MINUTE },
-];
-const LONGEST_PERIOD = Math.max(...PERSON_LIMITS.map(({ period }) => period));
 
 // Lower case and only words, so patterns do not have to deal with punctuation or emoji.
 // Titles such as "Are You There God?" and Dr. Jekyll do not end a sentence.
@@ -30,13 +23,13 @@ export const sentences = (text) =>
 export function findAnswer(text) {
   for (const sentence of sentences(text)) {
     if (asksAboutTracker(sentence)) {
-      return { topic: 'reading tracker', repeatAfter: TRACKER_GAP, message: trackerReply() };
+      return { topic: 'reading tracker', repeatLimit: 'tracker', message: trackerReply() };
     }
     const prompt = festQuestion(sentence);
     if (prompt) {
       return {
         topic: `fest ${prompt}`,
-        repeatAfter: FEST_GAP,
+        repeatLimit: 'same-prompt',
         message: { embeds: [festEmbed(prompt)] },
       };
     }
@@ -56,7 +49,7 @@ export function respondTo(message, botId) {
 
   const isToHim = isReplyToHim || mentions?.some(({ id }) => id === botId);
   if (!isToHim || !sentences(content).some(isInsult)) return null;
-  return { topic: 'comeback', repeatAfter: 0, message: comeback() };
+  return { topic: 'comeback', message: comeback() };
 }
 
 // Remembers what was said where, so he does not repeat himself, and to whom, so that one person
@@ -65,16 +58,23 @@ export class Restraint {
   last = new Map();
   answered = new Map();
 
-  allows(channelId, userId, { topic, repeatAfter }, now = Date.now()) {
-    const key = `${channelId}:${topic}`;
-    if (now - (this.last.get(key) ?? -Infinity) < repeatAfter) return false;
+  // `limits` are the server's, from limits.js.
+  allows({ guildId, channelId, userId }, { topic, repeatLimit }, limits, now = Date.now()) {
+    if (!limits.chat) return false;
 
-    const times = this.answered.get(userId) ?? [];
-    const recent = (period) => times.filter((time) => now - time < period);
-    if (PERSON_LIMITS.some(({ answers, period }) => recent(period).length >= answers)) return false;
+    const place = `${channelId}:${topic}`;
+    const repeatAfter = repeatLimit ? limits[repeatLimit] * MINUTE : 0;
+    if (now - (this.last.get(place) ?? -Infinity) < repeatAfter) return false;
 
-    this.last.set(key, now);
-    this.answered.set(userId, [...recent(LONGEST_PERIOD), now]);
+    const person = `${guildId}:${userId}`;
+    const recent = (this.answered.get(person) ?? []).filter((time) => now - time < 3 * MINUTE);
+    const lastMinute = recent.filter((time) => now - time < MINUTE);
+    if (lastMinute.length >= limits['per-minute'] || recent.length >= limits['per-3-minutes']) {
+      return false;
+    }
+
+    this.last.set(place, now);
+    this.answered.set(person, [...recent, now]);
     return true;
   }
 }

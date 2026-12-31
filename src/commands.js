@@ -12,7 +12,9 @@ import {
   sealPopup,
   TextInputStyle,
 } from './discord.js';
+import { LIMITS, showLimits } from './limits.js';
 import { pick, proclamations, replies } from './lines.js';
+import { trackerReply } from './reading-tracker.js';
 
 // Embed descriptions allow 4096 characters; leave room for the quote marker.
 const MAX_QUOTE_LENGTH = 4000;
@@ -165,8 +167,13 @@ const embed = {
   },
 };
 
+// Mods post an explanation for everyone. For anyone else, only they see it.
+function explain({ member, channel }, message) {
+  const isPublic = isMod(member.permissions) && canSend(member.permissions, channel);
+  return reply({ ...message, flags: isPublic ? undefined : EPHEMERAL });
+}
+
 // /fest: explains one prompt from the Candy Fest reading challenge.
-// Mods post it for everyone. For anyone else, only they see it.
 const fest = {
   definition: {
     ...inServersOnly,
@@ -184,12 +191,63 @@ const fest = {
     ],
   },
 
-  async execute({ data, member, channel }) {
-    const isPublic = isMod(member.permissions) && canSend(member.permissions, channel);
-    return reply({
-      embeds: [festEmbed(optionValue(data, 'prompt'))],
-      flags: isPublic ? undefined : EPHEMERAL,
-    });
+  async execute(interaction) {
+    return explain(interaction, { embeds: [festEmbed(optionValue(interaction.data, 'prompt'))] });
+  },
+};
+
+// /tracker: explains the reading tracker.
+const tracker = {
+  definition: {
+    ...inServersOnly,
+    name: 'tracker',
+    type: CommandType.Slash,
+    description: 'Have Lord Licorice explain the reading tracker',
+  },
+
+  async execute(interaction) {
+    return explain(interaction, trackerReply());
+  },
+};
+
+// /limits: lets server managers choose how much he talks in chat.
+const limits = {
+  definition: {
+    ...inServersOnly,
+    name: 'limits',
+    type: CommandType.Slash,
+    description: 'Choose how much Lord Licorice talks in chat',
+    default_member_permissions: String(Permission.ManageGuild),
+    options: [
+      { name: 'show', type: OptionType.Subcommand, description: "Show this server's limits" },
+      {
+        name: 'set',
+        type: OptionType.Subcommand,
+        description: 'Change one or more limits',
+        options: Object.entries(LIMITS).map(([name, { description, max }]) => ({
+          name,
+          description,
+          ...(max
+            ? { type: OptionType.Integer, min_value: 1, max_value: max }
+            : { type: OptionType.Boolean }),
+        })),
+      },
+      { name: 'reset', type: OptionType.Subcommand, description: 'Go back to the normal limits' },
+    ],
+  },
+
+  async execute({ data, guild_id: guildId }, _env, ctx) {
+    const [{ name: action, options = [] }] = data.options;
+    const changes = Object.fromEntries(options.map(({ name, value }) => [name, value]));
+    if (action === 'set' && !options.length) return whisper(replies.noLimitsPicked);
+
+    const gateway = ctx.exports.Gateway.getByName('main');
+    const current = await {
+      show: () => gateway.getLimits(guildId),
+      set: () => gateway.setLimits(guildId, changes),
+      reset: () => gateway.resetLimits(guildId),
+    }[action]();
+    return whisper(`${replies.limits[action]}\n${showLimits(current)}`);
   },
 };
 
@@ -240,5 +298,5 @@ const echoStupidQuestion = {
 };
 
 export const commands = new Map(
-  [echo, embed, fest, echoStupidQuestion].map((command) => [command.definition.name, command]),
+  [echo, embed, fest, tracker, limits, echoStupidQuestion].map((command) => [command.definition.name, command]),
 );

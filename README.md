@@ -17,10 +17,12 @@ the Candy Fest reading challenge, and would honestly prefer that you didn't read
 | --- | --- | --- | --- | --- |
 | 💬 | Answers questions in chat | "What counts as...?" | Everyone | [See below](#-ask-him-a-question) |
 | 🎄 | Explains a Candy Fest prompt | `/fest` | Everyone | [See below](#-fest-explain-a-prompt) |
+| 📖 | Explains the reading tracker | `/tracker` | Everyone | [See below](#-tracker-explain-the-reading-tracker) |
 | 🍭 | Mocks a silly question | **Apps > Echo Stupid Question** | Everyone | [See below](#-mock-a-silly-question) |
 | 😡 | Claps back when insulted | Reply "bad bot" | Everyone | [See below](#-insult-him-if-you-dare) |
 | 📢 | Says what you tell him to | `/echo` | Server managers | [See below](#-echo-put-words-in-his-mouth) |
 | 📜 | Posts a longer announcement | `/embed` | Server managers | [See below](#-embed-post-an-announcement) |
+| 🤐 | Talks more or less | `/limits` | Server managers | [See below](#-limits-choose-how-much-he-talks) |
 
 He never sends anyone a notification, even if his message has an @ in it.
 
@@ -34,7 +36,7 @@ Type your question in the chat like you normally would. No command needed. He ca
 He explains what the prompt means. Whether your book counts is up to you.
 
 He leaves normal book talk alone, and stays out of it when people reply to each other. If he misses
-your question, use `/fest`.
+your question, use `/fest` or `/tracker`.
 
 ### 🎄 `/fest`: explain a prompt
 
@@ -47,6 +49,11 @@ your question, use `/fest`.
 
 Only you will see his answer. If a mod does it, everyone in the channel will. (A mod is anyone
 allowed to **Manage Messages** or **Manage Server**.)
+
+### 📖 `/tracker`: explain the reading tracker
+
+Type `/tracker` and press Enter, and he explains it step by step. Just like `/fest`, only you will
+see it, unless you're a mod.
 
 ### 🍭 Mock a silly question
 
@@ -81,6 +88,30 @@ like. He posts it in a red frame. Nobody in the channel can see that it was you.
 **Posting somewhere else:** the **channel** part is optional for both `/echo` and `/embed`. Leave it
 out, and he posts in the channel you're in.
 
+### 🤐 `/limits`: choose how much he talks
+
+Each server can choose how often he answers in chat.
+
+| Type this | What it does |
+| --- | --- |
+| `/limits show` | Shows your server's limits |
+| `/limits set` | Changes one or more of them |
+| `/limits reset` | Goes back to the normal limits |
+
+For example, this lets him explain the same prompt again after 10 minutes:
+
+```
+/limits set same-prompt: 10
+```
+
+And this stops him answering in chat, so people can only use his commands:
+
+```
+/limits set chat: False
+```
+
+Only you will see his reply. The [table below](#his-limits) lists everything you can change.
+
 ## Add him to your server
 
 You need to own the server, or be allowed to **Manage Server**.
@@ -105,7 +136,7 @@ He doesn't need Administrator. Do not give a villain Administrator.
 ## Choose who can use him
 
 At first, everyone can mock a question or use `/fest`. Only people who can **Manage Server** can use
-`/echo` and `/embed`.
+`/echo`, `/embed` and `/limits`.
 
 We suggest a special role, so that only people you trust can speak through him:
 
@@ -116,34 +147,50 @@ We suggest a special role, so that only people you trust can speak through him:
 4. Click **Echo Stupid Question**. Turn it off for **@everyone**, and add your new role.
 5. Do the same for `/echo` and `/embed`.
 
-`/fest` is harmless, so leave it on for everyone.
+`/fest` and `/tracker` are harmless, so leave them on for everyone. Leave `/limits` as it is.
 
 **To keep him out of a channel**, open **Edit Channel > Permissions**, add him, and turn off
-**View Channel**. `/fest` will still work there.
+**View Channel**. `/fest` and `/tracker` will still work there.
 
 ## His limits
 
 Even villains need rest.
 
+These are his normal limits in chat. Server managers can change them with
+[`/limits set`](#-limits-choose-how-much-he-talks):
+
+| | Normal limit | Name in `/limits set` |
+| --- | --- | --- |
+| Answering in chat at all | On | `chat` |
+| Explaining the same prompt again | After 30 minutes in each channel | `same-prompt` |
+| Explaining the reading tracker again | After 5 minutes in each channel | `tracker` |
+| Answers and comebacks for one person | 3 in 1 minute | `per-minute` |
+| | 5 in 3 minutes | `per-3-minutes` |
+
+When he has said enough in chat, he goes quiet. `/fest` and `/tracker` always work.
+
+These can't be changed:
+
 | | Limit |
 | --- | --- |
 | Mocking a question | About once every 10 seconds per person |
-| Explaining the reading tracker in chat | Once every 5 minutes in each channel |
-| Explaining the same prompt in chat | Once every 30 minutes in each channel |
-| Answers and comebacks for one person | 3 in 1 minute, and 5 in 3 minutes |
 | `/echo` | 2,000 characters |
 | `/embed` | 4,000 characters, plus 256 for the title |
-
-When he has said enough in chat, he goes quiet. `/fest` always works.
 
 ## If something goes wrong
 
 **He didn't answer my question**
 
-- He may have just explained it. Scroll up, or use `/fest`.
+- He may have just explained it. Scroll up, or use `/fest` or `/tracker`.
 - He ignores replies to other people. Ask in a new message.
+- A server manager may have turned off his chat answers. They can check with `/limits show`.
 - He doesn't notice edited messages. Send it again.
 - Check that he has all [five permissions](#add-him-to-your-server) in that channel.
+
+**His commands are there, but he isn't in the member list**
+
+- Only his commands were added. Add him again with [this link](#add-him-to-your-server). You don't
+  need to remove anything first.
 
 **I can't see his commands**
 
@@ -162,9 +209,9 @@ When he has said enough in chat, he goes quiet. `/fest` always works.
 
 ## The small print
 
-To spot questions, he reads new messages in every channel he can see. He doesn't save them. When
-someone mocks a question or uses `/echo` or `/embed`, a private log keeps their name for up to 7 days,
-in case of misuse.
+To spot questions, he reads new messages in every channel he can see. He doesn't save them. He does
+remember what your server chose with `/limits`. When someone mocks a question or uses `/echo` or
+`/embed`, a private log keeps their name for up to 7 days, in case of misuse.
 
 See the [privacy policy](PRIVACY.md), [terms](TERMS.md) and [security policy](SECURITY.md).
 

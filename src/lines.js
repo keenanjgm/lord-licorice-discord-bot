@@ -66,6 +66,12 @@ export const replies = {
   botCannotSend: (channel) =>
     `The gates of ${channel} are barred to me! Grant me View Channel, Send Messages and Embed Links there.`,
   cooldown: 'Patience, peasant! Let my last proclamation sink in for a few seconds.',
+  noLimitsPicked: 'Change WHAT, exactly? Pick at least one limit, then try again.',
+  limits: {
+    show: 'These are the rules I tolerate in this server:',
+    set: 'Fine. I shall behave as you command. For now.',
+    reset: 'Back to my usual self. You will regret it.',
+  },
   error: 'Curses! Something has gumdropped up the works. Try again.',
 };
 

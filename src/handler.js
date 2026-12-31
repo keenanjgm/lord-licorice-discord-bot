@@ -8,7 +8,7 @@ export default {
     await ctx.exports.Gateway.getByName('main').wake();
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== 'POST') return new Response('Lord Licorice is listening.');
 
     const body = await request.text();
@@ -28,7 +28,7 @@ export default {
     if (!run) return new Response('Unknown interaction', { status: 400 });
 
     try {
-      return Response.json(await run(interaction, env));
+      return Response.json(await run(interaction, env, ctx));
     } catch (error) {
       console.error({ event: 'failed', command: name, error: String(error) });
       return Response.json(whisper(replies.error));

@@ -44,7 +44,8 @@ minutes. Run `npm run register` only when a command's name, description or optio
 | Candy Fest prompts, and how people ask about them | `src/candy-fest.js` |
 | Reading tracker steps, and how people ask about them | `src/reading-tracker.js` |
 | What he takes as an insult | `src/insults.js` |
-| How often he answers in chat | `src/chat.js` |
+| The normal chat limits, and what `/limits` can change | `src/limits.js` |
+| How he decides whether to answer in chat | `src/chat.js` |
 | Commands | `src/commands.js` |
 
 Run the tests with `npm test`.

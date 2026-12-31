@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { respondTo, Restraint } from './chat.js';
 import { callDiscord } from './discord.js';
+import { normalLimits } from './limits.js';
 
 const GATEWAY_URL = 'https://gateway.discord.gg/?v=10&encoding=json';
 const Op = { Dispatch: 0, Heartbeat: 1, Identify: 2, Reconnect: 7, InvalidSession: 9, Hello: 10, Ack: 11 };
@@ -11,6 +12,7 @@ const INTENTS = (1 << 0) | (1 << 9) | (1 << 15); // Servers, server messages, me
 
 const HEARTBEAT_MS = 40_000; // Discord asks for one about every 41 seconds.
 const CONNECT_GAP_MS = 90_000; // Discord allows 1000 logins a day, and this caps it at 960.
+const LIMITS_KEY = 'limits:'; // Followed by the server's ID
 
 export class Gateway extends DurableObject {
   socket = null;
@@ -22,6 +24,29 @@ export class Gateway extends DurableObject {
   // Called on a schedule. Starts the heartbeat loop if it is not already running.
   async wake() {
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  // A server's chat limits. Only what the server changed is stored.
+  async getLimits(guildId) {
+    return { ...normalLimits, ...(await this.ctx.storage.get(LIMITS_KEY + guildId)) };
+  }
+
+  async setLimits(guildId, changes) {
+    const saved = await this.ctx.storage.get(LIMITS_KEY + guildId);
+    await this.ctx.storage.put(LIMITS_KEY + guildId, { ...saved, ...changes });
+    return this.getLimits(guildId);
+  }
+
+  async resetLimits(guildId) {
+    await this.ctx.storage.delete(LIMITS_KEY + guildId);
+    return this.getLimits(guildId);
+  }
+
+  // Forgets the limits of servers that removed him while he was away.
+  async forgetOldServers(guilds) {
+    const current = new Set(guilds.map(({ id }) => LIMITS_KEY + id));
+    const saved = await this.ctx.storage.list({ prefix: LIMITS_KEY });
+    for (const key of saved.keys()) if (!current.has(key)) await this.ctx.storage.delete(key);
   }
 
   async alarm() {
@@ -82,7 +107,11 @@ export class Gateway extends DurableObject {
     else if (op === Op.Hello) this.identify();
     else if (op === Op.Dispatch && t === 'READY') {
       this.botId = d.user.id;
+      this.ctx.waitUntil(this.forgetOldServers(d.guilds));
       console.log({ event: 'gateway ready' });
+    } else if (op === Op.Dispatch && t === 'GUILD_DELETE') {
+      // "Unavailable" means Discord is having trouble, not that he was removed.
+      if (!d.unavailable) this.ctx.waitUntil(this.resetLimits(d.id));
     } else if (op === Op.Dispatch && t === 'MESSAGE_CREATE') this.ctx.waitUntil(this.answer(d));
   }
 
@@ -101,12 +130,16 @@ export class Gateway extends DurableObject {
   }
 
   async answer(message) {
-    const { id, channel_id: channelId, author } = message;
+    const { id, guild_id: guildId, channel_id: channelId, author } = message;
     if (author.bot) return;
     const answer = respondTo(message, this.botId);
-    if (!answer || !this.restraint.allows(channelId, author.id, answer)) return;
+    if (!answer) return;
 
     try {
+      const limits = await this.getLimits(guildId);
+      const where = { guildId, channelId, userId: author.id };
+      if (!this.restraint.allows(where, answer, limits)) return;
+
       const response = await callDiscord(
         this.env.DISCORD_TOKEN,
         'POST',

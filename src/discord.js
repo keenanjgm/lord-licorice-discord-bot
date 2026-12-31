@@ -4,7 +4,7 @@
 export const InteractionType = { Ping: 1, Command: 2, ModalSubmit: 5 };
 export const ResponseType = { Pong: 1, Message: 4, Modal: 9 };
 export const CommandType = { Slash: 1, Message: 3 };
-export const OptionType = { String: 3, Channel: 7 };
+export const OptionType = { Subcommand: 1, String: 3, Integer: 4, Boolean: 5, Channel: 7 };
 export const ComponentType = { TextInput: 4, Label: 18 };
 export const TextInputStyle = { Short: 1, Paragraph: 2 };
 export const ChannelType = {

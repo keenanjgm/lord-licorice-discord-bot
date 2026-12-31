@@ -3,6 +3,7 @@ import { afterEach, mock, test } from 'node:test';
 import { commands } from '../src/commands.js';
 import { EPHEMERAL, Permission } from '../src/discord.js';
 import worker from '../src/handler.js';
+import { normalLimits, showLimits } from '../src/limits.js';
 import { replies } from '../src/lines.js';
 
 const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
@@ -10,6 +11,20 @@ const publicKey = Buffer.from(await crypto.subtle.exportKey('raw', keys.publicKe
 const canPost = String(Permission.ViewChannel | Permission.SendMessages);
 
 afterEach(() => mock.restoreAll());
+
+// Stands in for the Durable Object in src/gateway.js.
+const saved = {};
+const gateway = {
+  getLimits: async (guildId) => ({ ...normalLimits, ...saved[guildId] }),
+  setLimits: async (guildId, changes) => {
+    saved[guildId] = { ...saved[guildId], ...changes };
+    return gateway.getLimits(guildId);
+  },
+  resetLimits: async (guildId) => {
+    delete saved[guildId];
+    return gateway.getLimits(guildId);
+  },
+};
 
 async function send(interaction, { cooldown = true, tamper = false } = {}) {
   const body = JSON.stringify(interaction);
@@ -31,7 +46,7 @@ async function send(interaction, { cooldown = true, tamper = false } = {}) {
     DISCORD_TOKEN: 'token',
     DISCORD_PUBLIC_KEY: publicKey,
     COOLDOWN: { limit: async () => ({ success: cooldown }) },
-  });
+  }, { exports: { Gateway: { getByName: () => gateway } } });
 }
 
 const command = (data, permissions = canPost) => ({
@@ -79,7 +94,7 @@ test('answers a signed ping and rejects unsigned or altered requests', async () 
 });
 
 test('command definitions are valid', () => {
-  assert.equal(commands.size, 4);
+  assert.equal(commands.size, 6);
   for (const { definition } of commands.values()) {
     assert.ok(definition.name.length <= 32);
     assert.doesNotThrow(() => JSON.stringify(definition));
@@ -229,4 +244,32 @@ test('/fest is public for mods and private for everyone else', async () => {
   assert.equal(await flags(post | Permission.ManageGuild), undefined);
   assert.equal(await flags(Permission.Administrator), undefined);
   assert.equal(await flags(Permission.ManageMessages), EPHEMERAL, 'a mod who cannot post here');
+});
+
+test('/tracker is public for mods and private for everyone else', async () => {
+  const use = async (permissions) =>
+    (await (await send(command({ name: 'tracker' }, String(permissions)))).json()).data;
+  const member = await use(canPost);
+  assert.match(member.embeds[0].description, /Step 5:/);
+  assert.equal(member.flags, EPHEMERAL);
+  assert.equal((await use(BigInt(canPost) | Permission.ManageMessages)).flags, undefined);
+});
+
+test('/limits shows, changes and resets the limits', async () => {
+  const limits = (action, options = []) =>
+    send(command({ name: 'limits', options: [{ name: action, type: 1, options }] }));
+  const { show, set, reset } = replies.limits;
+  const normal = showLimits(normalLimits);
+
+  await assertWhisper(await limits('show'), `${show}\n${normal}`);
+  await assertWhisper(await limits('set'), replies.noLimitsPicked);
+  const changed = showLimits({ ...normalLimits, 'same-prompt': 10, chat: false });
+  assert.match(changed, /in chat: \*\*off\*\*\n- Same Candy Fest prompt: every \*\*10 min/);
+  const picked = [
+    { name: 'same-prompt', value: 10 },
+    { name: 'chat', value: false },
+  ];
+  await assertWhisper(await limits('set', picked), `${set}\n${changed}`);
+  await assertWhisper(await limits('show'), `${show}\n${changed}`);
+  await assertWhisper(await limits('reset'), `${reset}\n${normal}`);
 });
